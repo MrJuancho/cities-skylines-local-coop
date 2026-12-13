@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cs-localcoop.local/schemas/session-manifest-v1.0.0.json",
+  "title": "Cities: Skylines Local Co-Op Session Manifest",
+  "description": "Versioned per-instance contract written by the Nucleus Co-Op JS Handler and consumed by the C# Companion Mod.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sessionId",
+    "player",
+    "network",
+    "display",
+    "audio",
+    "mods",
+    "input"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Contract schema version. Both JS handler and C# mod validate this on startup."
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{4,64}$",
+      "description": "Shared identifier tying Player 1 and Player 2 manifests to the same Nucleus launch."
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slot", "role", "name"],
+      "properties": {
+        "slot": {
+          "type": "integer",
+          "enum": [0, 1],
+          "description": "Zero-indexed player slot strictly capped at 2 instances (0 = Host, 1 = Client)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "client"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^\\S(.*\\S)?$"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "slot": { "const": 0 },
+            "role": { "const": "host" }
+          }
+        },
+        {
+          "properties": {
+            "slot": { "const": 1 },
+            "role": { "const": "client" }
+          }
+        }
+      ]
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hostAddress", "port"],
+      "properties": {
+        "hostAddress": {
+          "type": "string",
+          "const": "127.0.0.1"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layoutMode", "windowWidth", "windowHeight", "hudScalePreset"],
+      "properties": {
+        "layoutMode": {
+          "type": "string",
+          "enum": ["split_horizontal", "split_vertical", "dual_monitor"]
+        },
+        "windowWidth": {
+          "type": "integer",
+          "minimum": 640
+        },
+        "windowHeight": {
+          "type": "integer",
+          "minimum": 480
+        },
+        "hudScalePreset": {
+          "type": "string",
+          "enum": ["auto", "compact", "normal"]
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["muteInstance"],
+      "properties": {
+        "muteInstance": {
+          "type": "boolean"
+        }
+      }
+    },
+    "mods": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["steamWorkshopEnabled"],
+      "properties": {
+        "steamWorkshopEnabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["controllerXInputEnabled"],
+      "properties": {
+        "controllerXInputEnabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

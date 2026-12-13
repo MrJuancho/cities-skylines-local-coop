@@ -1,0 +1,25 @@
+# Node / TypeScript (handler)
+handler/node_modules/
+handler/dist/
+handler/coverage/
+*.log
+.env*
+
+# .NET / C# (mod)
+mod/**/bin/
+mod/**/obj/
+mod/**/TestResults/
+*.user
+*.suo
+packages/
+
+# Release packaging
+release/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.vscode/
+.idea/
