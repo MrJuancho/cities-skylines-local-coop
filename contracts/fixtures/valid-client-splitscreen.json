@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "sessionId": "coop-20261213-001",
+  "player": {
+    "slot": 1,
+    "role": "client",
+    "name": "Player2"
+  },
+  "network": {
+    "hostAddress": "127.0.0.1",
+    "port": 4230
+  },
+  "display": {
+    "layoutMode": "split_vertical",
+    "windowWidth": 960,
+    "windowHeight": 1080,
+    "hudScalePreset": "auto"
+  },
+  "audio": {
+    "muteInstance": true
+  },
+  "mods": {
+    "steamWorkshopEnabled": false
+  },
+  "input": {
+    "controllerXInputEnabled": false
+  }
+}

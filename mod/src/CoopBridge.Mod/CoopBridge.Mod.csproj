@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net35</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>CoopBridge.Mod</AssemblyName>
+    <RootNamespace>CoopBridge.Mod</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <UseGameStubs Condition="'$(CS1_MANAGED_DIR)' == '' OR !Exists('$(CS1_MANAGED_DIR)/ICities.dll')">true</UseGameStubs>
+    <DefineConstants Condition="'$(UseGameStubs)' == 'true'">$(DefineConstants);USE_GAME_STUBS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net35" Version="1.0.3" PrivateAssets="All" />
+    <ProjectReference Include="..\CoopBridge.Core\CoopBridge.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UseGameStubs)' != 'true'">
+    <Compile Remove="Stubs\**\*.cs" />
+    <Reference Include="ICities">
+      <HintPath>$(CS1_MANAGED_DIR)\ICities.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(CS1_MANAGED_DIR)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ColossalManaged">
+      <HintPath>$(CS1_MANAGED_DIR)\ColossalManaged.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(CS1_MANAGED_DIR)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
