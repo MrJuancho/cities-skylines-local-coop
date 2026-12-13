@@ -10,6 +10,7 @@ import {
   type AudioConfig,
   type CoOpSessionManifest,
   type DisplayLayoutConfig,
+  type HandlerOptions,
   type HudScalePreset,
   type InputProfileConfig,
   type LayoutMode,
@@ -17,7 +18,9 @@ import {
   type ManifestValidationErrorCode,
   type ModProfileConfig,
   type PlayerInstanceProfile,
+  type PlayerSlot,
   type ValidationResult,
+  type WindowBounds,
 } from "./types";
 
 const VALID_LAYOUT_MODES: readonly LayoutMode[] = [
@@ -32,6 +35,28 @@ const VALID_HUD_PRESETS: readonly HudScalePreset[] = [
   "normal",
 ];
 
+const PROFILE_SUBPATH = "AppData\\Local\\Colossal Order\\Cities_Skylines";
+
+export interface InstancePaths {
+  readonly profileRoot: string;
+  readonly manifestPath: string;
+  readonly logPath: string;
+  readonly targetModsDir: string;
+  readonly sharedModsSourceDir: string;
+}
+
+export interface LaunchSessionTracker {
+  resolveForSlot(slot: PlayerSlot): string;
+}
+
+export interface BuildManifestInput {
+  readonly slot: PlayerSlot;
+  readonly sessionId: string;
+  readonly bounds: WindowBounds;
+  readonly options: HandlerOptions;
+  readonly nickname?: string;
+}
+
 function fail<T>(
   errorCode: ManifestValidationErrorCode,
   message: string
@@ -43,8 +68,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value);
+function isWholeInteger(value: unknown): value is number {
+  return typeof value === "number" && isFinite(value) && Math.floor(value) === value;
+}
+
+function containsString<T extends string>(list: readonly T[], candidate: unknown): candidate is T {
+  return typeof candidate === "string" && list.indexOf(candidate as T) !== -1;
 }
 
 function parsePlayer(raw: unknown): ValidationResult<PlayerInstanceProfile> {
@@ -87,13 +116,10 @@ function parseNetwork(raw: unknown): ValidationResult<LocalNetworkEndpoint> {
   }
 
   if (raw.hostAddress !== LOOPBACK_HOST) {
-    return fail(
-      "ManifestInvalid",
-      `network.hostAddress must be '${LOOPBACK_HOST}'.`
-    );
+    return fail("ManifestInvalid", `network.hostAddress must be '${LOOPBACK_HOST}'.`);
   }
 
-  if (!isInteger(raw.port) || raw.port < MIN_PORT || raw.port > MAX_PORT) {
+  if (!isWholeInteger(raw.port) || raw.port < MIN_PORT || raw.port > MAX_PORT) {
     return fail(
       "ManifestInvalid",
       `network.port must be an integer between ${MIN_PORT} and ${MAX_PORT}.`
@@ -108,43 +134,35 @@ function parseDisplay(raw: unknown): ValidationResult<DisplayLayoutConfig> {
     return fail("ManifestInvalid", "Missing or invalid 'display' section.");
   }
 
-  const layoutMode = raw.layoutMode;
-  if (
-    typeof layoutMode !== "string" ||
-    !VALID_LAYOUT_MODES.includes(layoutMode as LayoutMode)
-  ) {
+  if (!containsString(VALID_LAYOUT_MODES, raw.layoutMode)) {
     return fail("ManifestInvalid", "display.layoutMode is invalid.");
   }
 
-  if (!isInteger(raw.windowWidth) || raw.windowWidth < MIN_WINDOW_WIDTH) {
+  if (!isWholeInteger(raw.windowWidth) || raw.windowWidth < MIN_WINDOW_WIDTH) {
     return fail(
       "ManifestInvalid",
       `display.windowWidth must be an integer >= ${MIN_WINDOW_WIDTH}.`
     );
   }
 
-  if (!isInteger(raw.windowHeight) || raw.windowHeight < MIN_WINDOW_HEIGHT) {
+  if (!isWholeInteger(raw.windowHeight) || raw.windowHeight < MIN_WINDOW_HEIGHT) {
     return fail(
       "ManifestInvalid",
       `display.windowHeight must be an integer >= ${MIN_WINDOW_HEIGHT}.`
     );
   }
 
-  const hudScalePreset = raw.hudScalePreset;
-  if (
-    typeof hudScalePreset !== "string" ||
-    !VALID_HUD_PRESETS.includes(hudScalePreset as HudScalePreset)
-  ) {
+  if (!containsString(VALID_HUD_PRESETS, raw.hudScalePreset)) {
     return fail("ManifestInvalid", "display.hudScalePreset is invalid.");
   }
 
   return {
     ok: true,
     value: {
-      layoutMode: layoutMode as LayoutMode,
+      layoutMode: raw.layoutMode,
       windowWidth: raw.windowWidth,
       windowHeight: raw.windowHeight,
-      hudScalePreset: hudScalePreset as HudScalePreset,
+      hudScalePreset: raw.hudScalePreset,
     },
   };
 }
@@ -155,10 +173,7 @@ function parseBooleanSection<K extends string>(
   fieldName: K
 ): ValidationResult<Record<K, boolean>> {
   if (!isPlainObject(raw) || typeof raw[fieldName] !== "boolean") {
-    return fail(
-      "ManifestInvalid",
-      `${sectionName}.${fieldName} must be a boolean.`
-    );
+    return fail("ManifestInvalid", `${sectionName}.${fieldName} must be a boolean.`);
   }
   return {
     ok: true,
@@ -181,10 +196,7 @@ export function validateSessionManifest(
   }
 
   if (typeof raw.sessionId !== "string" || !SESSION_ID_PATTERN.test(raw.sessionId)) {
-    return fail(
-      "ManifestInvalid",
-      "sessionId must match ^[a-zA-Z0-9_-]{4,64}$."
-    );
+    return fail("ManifestInvalid", "sessionId must match ^[a-zA-Z0-9_-]{4,64}$.");
   }
 
   const player = parsePlayer(raw.player);
@@ -202,11 +214,7 @@ export function validateSessionManifest(
   const mods = parseBooleanSection(raw.mods, "mods", "steamWorkshopEnabled");
   if (!mods.ok) return mods;
 
-  const input = parseBooleanSection(
-    raw.input,
-    "input",
-    "controllerXInputEnabled"
-  );
+  const input = parseBooleanSection(raw.input, "input", "controllerXInputEnabled");
   if (!input.ok) return input;
 
   return {
@@ -221,6 +229,97 @@ export function validateSessionManifest(
       mods: mods.value as ModProfileConfig,
       input: input.value as InputProfileConfig,
     },
+  };
+}
+
+export function inferLayoutMode(bounds: WindowBounds): LayoutMode {
+  if (bounds.isDualMonitor) {
+    return "dual_monitor";
+  }
+  if (bounds.width < bounds.monitorWidth) {
+    return "split_vertical";
+  }
+  return "split_horizontal";
+}
+
+export function createLaunchSessionTracker(
+  generateId: () => string
+): LaunchSessionTracker {
+  let activeSessionId: string | null = null;
+
+  return {
+    resolveForSlot(slot: PlayerSlot): string {
+      if (slot === 0 || activeSessionId === null) {
+        activeSessionId = generateId();
+      }
+      return activeSessionId;
+    },
+  };
+}
+
+function resolveDistinctPlayerName(slot: PlayerSlot, rawNickname?: string): string {
+  const defaultName = slot === 0 ? "Player1" : "Player2";
+  const trimmed = typeof rawNickname === "string" ? rawNickname.trim() : "";
+
+  if (trimmed.length === 0) {
+    return defaultName;
+  }
+
+  const base = trimmed.slice(0, MAX_PLAYER_NAME_LENGTH - 3);
+  return slot === 0 ? trimmed.slice(0, MAX_PLAYER_NAME_LENGTH) : `${base}_P2`;
+}
+
+export function buildInstanceManifest(
+  input: BuildManifestInput
+): ValidationResult<CoOpSessionManifest> {
+  const role = input.slot === 0 ? "host" : "client";
+  const candidate: CoOpSessionManifest = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    sessionId: input.sessionId,
+    player: {
+      slot: input.slot,
+      role,
+      name: resolveDistinctPlayerName(input.slot, input.nickname),
+    },
+    network: {
+      hostAddress: LOOPBACK_HOST,
+      port: input.options.localPort,
+    },
+    display: {
+      layoutMode: inferLayoutMode(input.bounds),
+      windowWidth: Math.floor(input.bounds.width),
+      windowHeight: Math.floor(input.bounds.height),
+      hudScalePreset: input.options.hudScalePreset,
+    },
+    audio: {
+      muteInstance: input.slot === 1 ? input.options.mutePlayer2Audio : false,
+    },
+    mods: {
+      steamWorkshopEnabled: input.options.steamWorkshopEnabled,
+    },
+    input: {
+      controllerXInputEnabled: input.options.controllerXInputEnabled,
+    },
+  };
+
+  return validateSessionManifest(candidate);
+}
+
+function trimTrailingSlash(pathValue: string): string {
+  return pathValue.replace(/[\\/]+$/, "");
+}
+
+export function resolveInstancePaths(
+  environmentPlayerRoot: string,
+  sharedModsSourceDir: string
+): InstancePaths {
+  const profileRoot = `${trimTrailingSlash(environmentPlayerRoot)}\\${PROFILE_SUBPATH}`;
+  return {
+    profileRoot,
+    manifestPath: `${profileRoot}\\coop-session.json`,
+    logPath: `${profileRoot}\\coop-handler.log`,
+    targetModsDir: `${profileRoot}\\Addons\\Mods`,
+    sharedModsSourceDir: trimTrailingSlash(sharedModsSourceDir),
   };
 }
 
