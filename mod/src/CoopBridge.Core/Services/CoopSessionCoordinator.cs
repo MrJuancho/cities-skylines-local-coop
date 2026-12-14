@@ -53,6 +53,7 @@ namespace CoopBridge.Core.Services
 
             _manifest = manifest;
             _audio.SetInstanceMuted(manifest.Audio.MuteInstance);
+            _hud.ApplyHudScale(HudScaleCalculator.Calculate(manifest.Display));
 
             string diagnostic;
             if (!_bridge.IsAvailable(out diagnostic))

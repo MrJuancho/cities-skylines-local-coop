@@ -125,12 +125,12 @@ an independently testable increment.
 
 ### Tests for User Story 3 (Write FIRST — Must FAIL Before Implementation) ⚠️
 
-- [ ] T032 [P] [US3] Write failing unit tests verifying `ControllerSupport = "Enabled"` sets `controllerXInputEnabled: true` in `CoOpSessionManifest` and enables `XinputHook` / `Hook.XInputEnabled` while keeping `DrawFakeCursor` active for hybrid KB+M + gamepad play in `handler/tests/unit/controller-xinput.test.ts`
+- [X] T032 [P] [US3] Write failing unit tests verifying `ControllerSupport = "Enabled"` sets `controllerXInputEnabled: true` in `CoOpSessionManifest` and enables `XinputHook` / `Hook.XInputEnabled` while keeping `DrawFakeCursor` active for hybrid KB+M + gamepad play in `handler/tests/unit/controller-xinput.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Update `handler/src/core/options-parser.ts` and `handler/src/core/protoinput-profile.ts` to derive XInput routing hooks from `ControllerSupport` option (makes T032 pass)
-- [ ] T034 [US3] Wire conditional `Game.ProtoInput.XinputHook` and `Game.Hook.XInputEnabled` in `handler/src/nucleus/entry.ts` and rebuild `handler/dist/CitiesSkylines_LocalCoop.js`
+- [X] T033 [US3] Update `handler/src/core/options-parser.ts` and `handler/src/core/protoinput-profile.ts` to derive XInput routing hooks from `ControllerSupport` option (makes T032 pass)
+- [X] T034 [US3] Wire conditional `Game.ProtoInput.XinputHook` and `Game.Hook.XInputEnabled` in `handler/src/nucleus/entry.ts` and rebuild `handler/dist/CitiesSkylines_LocalCoop.js`
 
 **Checkpoint**: User Story 3 is complete — dual KB+M works out of the box and optional XInput controller routing works without Steam Input.
 
@@ -144,14 +144,14 @@ an independently testable increment.
 
 ### Tests for User Story 4 (Write FIRST — Must FAIL Before Implementation) ⚠️
 
-- [ ] T035 [P] [US4] Write failing unit tests for `HudScaleCalculator` (`Normal -> 1.00f`, `Compact -> 0.80f`, `Auto` on `dual_monitor -> 1.00f`, `Auto` on split-screen `clamp(min(w/1920f, h/1080f), 0.75f, 1.00f)` rounded to 2 decimal places across `960x1080`, `1920x540`, `1280x1440`, `1920x1080`) in `mod/tests/CoopBridge.Core.Tests/Services/HudScaleCalculatorTests.cs`
-- [ ] T036 [P] [US4] Write failing unit tests for idempotent session manifest overwrite, stale-session replacement, and fresh launch-scoped `sessionId` regeneration on a new `slot 0` launch (ensuring P1+P2 share one `sessionId` per launch while repeated launches produce clean new IDs without leftover artifacts) in `handler/tests/unit/idempotent-launch.test.ts`
+- [X] T035 [P] [US4] Write failing unit tests for `HudScaleCalculator` (`Normal -> 1.00f`, `Compact -> 0.80f`, `Auto` on `dual_monitor -> 1.00f`, `Auto` on split-screen `clamp(min(w/1920f, h/1080f), 0.75f, 1.00f)` rounded to 2 decimal places across `960x1080`, `1920x540`, `1280x1440`, `1920x1080`) in `mod/tests/CoopBridge.Core.Tests/Services/HudScaleCalculatorTests.cs`
+- [X] T036 [P] [US4] Write failing unit tests for idempotent session manifest overwrite, stale-session replacement, and fresh launch-scoped `sessionId` regeneration on a new `slot 0` launch (ensuring P1+P2 share one `sessionId` per launch while repeated launches produce clean new IDs without leftover artifacts) in `handler/tests/unit/idempotent-launch.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T037 [US4] Implement `HudScaleCalculator` in `mod/src/CoopBridge.Core/Services/HudScaleCalculator.cs` and invoke it during `CoopSessionCoordinator` initialization (makes T035 pass)
-- [ ] T038 [P] [US4] Implement `UnityHudScaleAdapter : IHudControl` (applying computed UI scale to `UIView`) and `CoopStatusBadge` (discreet corner `UIPanel` displaying `P1 Host` / `P2 Client` + live `SessionConnectionState` and diagnostic text) in `mod/src/CoopBridge.Mod/Adapters/UnityHudScaleAdapter.cs` and `mod/src/CoopBridge.Mod/Adapters/CoopStatusBadge.cs`
-- [ ] T039 [US4] Enforce idempotent manifest overwrite and stale-file cleanup in `handler/src/core/manifest-builder.ts` and `handler/src/nucleus/entry.ts` (makes T036 pass)
+- [X] T037 [US4] Implement `HudScaleCalculator` in `mod/src/CoopBridge.Core/Services/HudScaleCalculator.cs` and invoke it during `CoopSessionCoordinator` initialization (makes T035 pass)
+- [X] T038 [P] [US4] Implement `UnityHudScaleAdapter : IHudControl` (applying computed UI scale to `UIView`) and `CoopStatusBadge` (discreet corner `UIPanel` displaying `P1 Host` / `P2 Client` + live `SessionConnectionState` and diagnostic text) in `mod/src/CoopBridge.Mod/Adapters/UnityHudScaleAdapter.cs` and `mod/src/CoopBridge.Mod/Adapters/CoopStatusBadge.cs`
+- [X] T039 [US4] Enforce idempotent manifest overwrite and stale-file cleanup in `handler/src/core/manifest-builder.ts` and `handler/src/nucleus/entry.ts` (makes T036 pass)
 
 **Checkpoint**: All 4 user stories (US1–US4) are independently implemented and verified by automated tests.
 

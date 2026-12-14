@@ -59,6 +59,10 @@ interface DotNetSystemIo {
       Exists(path: string): boolean;
       CreateDirectory(path: string): void;
     };
+    File?: {
+      Exists(path: string): boolean;
+      Delete(path: string): void;
+    };
   };
 }
 

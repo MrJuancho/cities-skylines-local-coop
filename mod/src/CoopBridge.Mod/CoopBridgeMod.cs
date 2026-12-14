@@ -9,16 +9,6 @@ using ICities;
 
 namespace CoopBridge.Mod
 {
-    internal sealed class PassiveHudAdapter : IHudControl
-    {
-        public void ApplyHudScale(float scale) { }
-
-        public void UpdateStatusBadge(PlayerRole role, SessionConnectionState state, string detail)
-        {
-            UnityEngine.Debug.Log("[CoopBridge][HUD] " + role + " | " + state + " | " + detail);
-        }
-    }
-
     public sealed class CoopBridgeMod : IUserMod
     {
         public string Name { get { return "Cities: Skylines Local Co-Op Bridge"; } }
@@ -42,7 +32,7 @@ namespace CoopBridge.Mod
             CoopSessionCoordinator coordinator = new CoopSessionCoordinator(
                 new CsmReflectionBridge(),
                 new UnityAudioAdapter(),
-                new PassiveHudAdapter(),
+                new UnityHudScaleAdapter(new CoopStatusBadge()),
                 logger);
 
             Coordinator = coordinator;

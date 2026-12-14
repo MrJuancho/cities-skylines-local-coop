@@ -326,3 +326,7 @@ export function resolveInstancePaths(
 export function serializeSessionManifest(manifest: CoOpSessionManifest): string {
   return JSON.stringify(manifest, null, 2);
 }
+
+export function prepareManifestFileLines(manifest: CoOpSessionManifest): string[] {
+  return serializeSessionManifest(manifest).split("\n");
+}

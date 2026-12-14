@@ -75,6 +75,9 @@ export function parseHandlerOptions(
   const muteP2 = parseToggle(input.MutePlayer2Audio, true);
   if (!muteP2.ok) return muteP2;
 
+  const controllerXInput = parseToggle(input.ControllerSupport, false);
+  if (!controllerXInput.ok) return controllerXInput;
+
   const port = validatePort(input.LocalPort);
   if (!port.ok) return port;
 
@@ -84,7 +87,7 @@ export function parseHandlerOptions(
       steamWorkshopEnabled: workshop.value,
       hudScalePreset: hudPreset.value,
       mutePlayer2Audio: muteP2.value,
-      controllerXInputEnabled: false,
+      controllerXInputEnabled: controllerXInput.value,
       localPort: port.value,
     },
   };

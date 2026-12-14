@@ -3,8 +3,8 @@ import { formatStructuredLog } from "../core/logger";
 import {
   buildInstanceManifest,
   createLaunchSessionTracker,
+  prepareManifestFileLines,
   resolveInstancePaths,
-  serializeSessionManifest,
 } from "../core/manifest-builder";
 import { parseHandlerOptions, parsePlayerSlot } from "../core/options-parser";
 import { buildProtoInputProfile } from "../core/protoinput-profile";
@@ -51,6 +51,14 @@ function ensureProfileDirectory(profileRoot: string): void {
   if (typeof System !== "undefined" && System.IO && System.IO.Directory) {
     if (!System.IO.Directory.Exists(profileRoot)) {
       System.IO.Directory.CreateDirectory(profileRoot);
+    }
+  }
+}
+
+function removeStaleFileIfExists(filePath: string): void {
+  if (typeof System !== "undefined" && System.IO && System.IO.File) {
+    if (System.IO.File.Exists(filePath)) {
+      System.IO.File.Delete(filePath);
     }
   }
 }
@@ -118,6 +126,8 @@ Game.Play = function playInstance(): void {
 
   const slot = slotResult.value;
   const options = optionsResult.value;
+  applyProtoInputProfile(options.controllerXInputEnabled);
+
   const sessionId = sessionTracker.resolveForSlot(slot);
   const sharedModsDir = Context.RootInstallFolder + "\\CoopMods";
   const paths = resolveInstancePaths(Context.EnvironmentPlayer, sharedModsDir);
@@ -145,8 +155,8 @@ Game.Play = function playInstance(): void {
     throw new Error(manifestResult.message);
   }
 
-  const serialized = serializeSessionManifest(manifestResult.value);
-  Context.WriteTextFile(paths.manifestPath, serialized.split("\n"));
+  removeStaleFileIfExists(paths.manifestPath);
+  Context.WriteTextFile(paths.manifestPath, prepareManifestFileLines(manifestResult.value));
 
   Context.StartArguments = buildLaunchArgs({
     windowWidth: manifestResult.value.display.windowWidth,
