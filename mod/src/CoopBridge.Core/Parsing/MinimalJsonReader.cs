@@ -55,6 +55,11 @@ namespace CoopBridge.Core.Parsing
             }
         }
 
+        private static bool IsNumberStart(char ch)
+        {
+            return ch == '-' || (ch >= '0' && ch <= '9');
+        }
+
         private object ReadValue()
         {
             SkipWhitespace();
@@ -68,7 +73,7 @@ namespace CoopBridge.Core.Parsing
             if (ch == '"') return ReadString();
             if (ch == 't' || ch == 'f') return ReadBoolean();
             if (ch == 'n') return ReadNull();
-            if (ch == '-' || (ch >= '0' && ch <= '9')) return ReadInteger();
+            if (IsNumberStart(ch)) return ReadInteger();
 
             throw new FormatException("Unsupported JSON token at position " + _index + ".");
         }

@@ -161,10 +161,10 @@ an independently testable increment.
 
 **Purpose**: Packaging, user documentation for community sharing, UB-mode quality audit, and end-to-end verification pass.
 
-- [ ] T040 [P] Create distributable Windows release packager bundling `handler/dist/CitiesSkylines_LocalCoop.js`, `CoopBridge.Core.dll`, `CoopBridge.Mod.dll`, and setup docs in `scripts/package-release.sh`
-- [ ] T041 [P] Write clear community-facing installation, curated mods setup (Harmony + CSM + CoopBridge + optional `citiescontrollermod`), and troubleshooting guide in `README.md`
-- [ ] T042 Run UB-mode "Then Make it Right" audit across `handler/src/` and `mod/src/`: check function complexity (CRAP < 10), eliminate structural duplication, remove dead code, and ensure all tests stay green
-- [ ] T043 Execute full automated validation suite from `specs/001-two-player-local-coop/quickstart.md` (`handler` typecheck + tests + ES5 build, `mod` `dotnet test` + `Release` build, and `./scripts/package-release.sh`)
+- [X] T040 [P] Create distributable Windows release packager bundling `handler/dist/CitiesSkylines_LocalCoop.js`, `CoopBridge.Core.dll`, `CoopBridge.Mod.dll`, and setup docs in `scripts/package-release.sh`
+- [X] T041 [P] Write clear community-facing installation, curated mods setup (Harmony + CSM + CoopBridge + optional `citiescontrollermod`), and troubleshooting guide in `README.md`
+- [X] T042 Run UB-mode "Then Make it Right" audit across `handler/src/` and `mod/src/`: check function complexity (CRAP < 10), eliminate structural duplication, remove dead code, and ensure all tests stay green
+- [X] T043 Execute full automated validation suite from `specs/001-two-player-local-coop/quickstart.md` (`handler` typecheck + tests + ES5 build, `mod` `dotnet test` + `Release` build, and `./scripts/package-release.sh`)
 
 ---
 

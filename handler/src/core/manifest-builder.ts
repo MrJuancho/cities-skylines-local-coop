@@ -76,6 +76,15 @@ function containsString<T extends string>(list: readonly T[], candidate: unknown
   return typeof candidate === "string" && list.indexOf(candidate as T) !== -1;
 }
 
+function isValidPlayerName(name: unknown): name is string {
+  return (
+    typeof name === "string" &&
+    name.length >= 1 &&
+    name.length <= MAX_PLAYER_NAME_LENGTH &&
+    name.trim() === name
+  );
+}
+
 function parsePlayer(raw: unknown): ValidationResult<PlayerInstanceProfile> {
   if (!isPlainObject(raw)) {
     return fail("ManifestInvalid", "Missing or invalid 'player' section.");
@@ -94,20 +103,14 @@ function parsePlayer(raw: unknown): ValidationResult<PlayerInstanceProfile> {
     );
   }
 
-  const name = raw.name;
-  if (
-    typeof name !== "string" ||
-    name.length < 1 ||
-    name.length > MAX_PLAYER_NAME_LENGTH ||
-    name.trim() !== name
-  ) {
+  if (!isValidPlayerName(raw.name)) {
     return fail(
       "ManifestInvalid",
       "player.name must be a trimmed non-empty string of 1..32 characters."
     );
   }
 
-  return { ok: true, value: { slot, role: expectedRole, name } };
+  return { ok: true, value: { slot, role: expectedRole, name: raw.name } };
 }
 
 function parseNetwork(raw: unknown): ValidationResult<LocalNetworkEndpoint> {
@@ -181,33 +184,15 @@ function parseBooleanSection<K extends string>(
   };
 }
 
-export function validateSessionManifest(
-  raw: unknown
-): ValidationResult<CoOpSessionManifest> {
-  if (!isPlainObject(raw)) {
-    return fail("ManifestInvalid", "Manifest root must be a JSON object.");
-  }
+interface ManifestFlagSections {
+  readonly audio: AudioConfig;
+  readonly mods: ModProfileConfig;
+  readonly input: InputProfileConfig;
+}
 
-  if (raw.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
-    return fail(
-      "SchemaVersionUnsupported",
-      `Unsupported schemaVersion '${String(raw.schemaVersion)}'; expected '${MANIFEST_SCHEMA_VERSION}'.`
-    );
-  }
-
-  if (typeof raw.sessionId !== "string" || !SESSION_ID_PATTERN.test(raw.sessionId)) {
-    return fail("ManifestInvalid", "sessionId must match ^[a-zA-Z0-9_-]{4,64}$.");
-  }
-
-  const player = parsePlayer(raw.player);
-  if (!player.ok) return player;
-
-  const network = parseNetwork(raw.network);
-  if (!network.ok) return network;
-
-  const display = parseDisplay(raw.display);
-  if (!display.ok) return display;
-
+function parseFlagSections(
+  raw: Record<string, unknown>
+): ValidationResult<ManifestFlagSections> {
   const audio = parseBooleanSection(raw.audio, "audio", "muteInstance");
   if (!audio.ok) return audio;
 
@@ -220,14 +205,63 @@ export function validateSessionManifest(
   return {
     ok: true,
     value: {
-      schemaVersion: MANIFEST_SCHEMA_VERSION,
-      sessionId: raw.sessionId,
-      player: player.value,
-      network: network.value,
-      display: display.value,
       audio: audio.value as AudioConfig,
       mods: mods.value as ModProfileConfig,
       input: input.value as InputProfileConfig,
+    },
+  };
+}
+
+function parseManifestHeader(
+  raw: Record<string, unknown>
+): ValidationResult<{ readonly sessionId: string }> {
+  if (raw.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
+    return fail(
+      "SchemaVersionUnsupported",
+      `Unsupported schemaVersion '${String(raw.schemaVersion)}'; expected '${MANIFEST_SCHEMA_VERSION}'.`
+    );
+  }
+
+  if (typeof raw.sessionId !== "string" || !SESSION_ID_PATTERN.test(raw.sessionId)) {
+    return fail("ManifestInvalid", "sessionId must match ^[a-zA-Z0-9_-]{4,64}$.");
+  }
+
+  return { ok: true, value: { sessionId: raw.sessionId } };
+}
+
+export function validateSessionManifest(
+  raw: unknown
+): ValidationResult<CoOpSessionManifest> {
+  if (!isPlainObject(raw)) {
+    return fail("ManifestInvalid", "Manifest root must be a JSON object.");
+  }
+
+  const header = parseManifestHeader(raw);
+  if (!header.ok) return header;
+
+  const player = parsePlayer(raw.player);
+  if (!player.ok) return player;
+
+  const network = parseNetwork(raw.network);
+  if (!network.ok) return network;
+
+  const display = parseDisplay(raw.display);
+  if (!display.ok) return display;
+
+  const flags = parseFlagSections(raw);
+  if (!flags.ok) return flags;
+
+  return {
+    ok: true,
+    value: {
+      schemaVersion: MANIFEST_SCHEMA_VERSION,
+      sessionId: header.value.sessionId,
+      player: player.value,
+      network: network.value,
+      display: display.value,
+      audio: flags.value.audio,
+      mods: flags.value.mods,
+      input: flags.value.input,
     },
   };
 }

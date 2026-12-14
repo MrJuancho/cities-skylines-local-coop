@@ -42,33 +42,21 @@ namespace CoopBridge.Core.Parsing
         public static ManifestParseResult Parse(string json)
         {
             Dictionary<string, object> root;
-            string jsonError;
-            if (!MinimalJsonReader.TryParseObject(json, out root, out jsonError))
+            string error;
+            if (!MinimalJsonReader.TryParseObject(json, out root, out error))
             {
-                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, jsonError);
+                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
             }
 
             string schemaVersion;
-            if (!TryGetString(root, "schemaVersion", out schemaVersion))
-            {
-                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, "Missing schemaVersion.");
-            }
-
-            if (!string.Equals(schemaVersion, SessionManifest.SupportedSchemaVersion, StringComparison.Ordinal))
-            {
-                return ManifestParseResult.Fail(
-                    BridgeErrorCode.SchemaVersionUnsupported,
-                    "Unsupported schemaVersion '" + schemaVersion + "'; expected '" + SessionManifest.SupportedSchemaVersion + "'.");
-            }
-
             string sessionId;
-            if (!TryGetString(root, "sessionId", out sessionId) || !SessionIdRegex.IsMatch(sessionId))
+            BridgeErrorCode headerErrorCode;
+            if (!TryParseHeader(root, out schemaVersion, out sessionId, out headerErrorCode, out error))
             {
-                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, "Invalid sessionId.");
+                return ManifestParseResult.Fail(headerErrorCode, error);
             }
 
             PlayerProfile player;
-            string error;
             if (!TryParsePlayer(root, out player, out error))
             {
                 return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
@@ -86,35 +74,84 @@ namespace CoopBridge.Core.Parsing
                 return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
             }
 
-            bool muteInstance;
-            if (!TryGetSectionBool(root, "audio", "muteInstance", out muteInstance, out error))
+            AudioConfig audio;
+            ModProfileConfig mods;
+            InputProfileConfig input;
+            if (!TryParseFlags(root, out audio, out mods, out input, out error))
             {
                 return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
             }
+
+            return ManifestParseResult.Ok(
+                new SessionManifest(schemaVersion, sessionId, player, network, display, audio, mods, input));
+        }
+
+        private static bool TryParseHeader(
+            Dictionary<string, object> root,
+            out string schemaVersion,
+            out string sessionId,
+            out BridgeErrorCode errorCode,
+            out string error)
+        {
+            sessionId = null;
+            errorCode = BridgeErrorCode.ManifestInvalid;
+
+            if (!TryGetString(root, "schemaVersion", out schemaVersion))
+            {
+                error = "Missing schemaVersion.";
+                return false;
+            }
+
+            if (!string.Equals(schemaVersion, SessionManifest.SupportedSchemaVersion, StringComparison.Ordinal))
+            {
+                errorCode = BridgeErrorCode.SchemaVersionUnsupported;
+                error = "Unsupported schemaVersion '" + schemaVersion + "'; expected '" + SessionManifest.SupportedSchemaVersion + "'.";
+                return false;
+            }
+
+            if (!TryGetString(root, "sessionId", out sessionId) || !SessionIdRegex.IsMatch(sessionId))
+            {
+                error = "Invalid sessionId.";
+                return false;
+            }
+
+            errorCode = BridgeErrorCode.None;
+            error = string.Empty;
+            return true;
+        }
+
+        private static bool TryParseFlags(
+            Dictionary<string, object> root,
+            out AudioConfig audio,
+            out ModProfileConfig mods,
+            out InputProfileConfig input,
+            out string error)
+        {
+            audio = null;
+            mods = null;
+            input = null;
+
+            bool muteInstance;
+            if (!TryGetSectionBool(root, "audio", "muteInstance", out muteInstance, out error)) return false;
 
             bool workshopEnabled;
-            if (!TryGetSectionBool(root, "mods", "steamWorkshopEnabled", out workshopEnabled, out error))
-            {
-                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
-            }
+            if (!TryGetSectionBool(root, "mods", "steamWorkshopEnabled", out workshopEnabled, out error)) return false;
 
             bool controllerEnabled;
-            if (!TryGetSectionBool(root, "input", "controllerXInputEnabled", out controllerEnabled, out error))
-            {
-                return ManifestParseResult.Fail(BridgeErrorCode.ManifestInvalid, error);
-            }
+            if (!TryGetSectionBool(root, "input", "controllerXInputEnabled", out controllerEnabled, out error)) return false;
 
-            SessionManifest manifest = new SessionManifest(
-                schemaVersion,
-                sessionId,
-                player,
-                network,
-                display,
-                new AudioConfig(muteInstance),
-                new ModProfileConfig(workshopEnabled),
-                new InputProfileConfig(controllerEnabled));
+            audio = new AudioConfig(muteInstance);
+            mods = new ModProfileConfig(workshopEnabled);
+            input = new InputProfileConfig(controllerEnabled);
+            return true;
+        }
 
-            return ManifestParseResult.Ok(manifest);
+        private static bool IsValidPlayerName(string name)
+        {
+            return name != null
+                && name.Length >= 1
+                && name.Length <= SessionManifest.MaxPlayerNameLength
+                && string.Equals(name.Trim(), name, StringComparison.Ordinal);
         }
 
         private static bool TryParsePlayer(
@@ -143,10 +180,7 @@ namespace CoopBridge.Core.Parsing
             }
 
             string name;
-            if (!TryGetString(section, "name", out name)
-                || name.Length < 1
-                || name.Length > SessionManifest.MaxPlayerNameLength
-                || !string.Equals(name.Trim(), name, StringComparison.Ordinal))
+            if (!TryGetString(section, "name", out name) || !IsValidPlayerName(name))
             {
                 error = "player.name must be a trimmed string of 1..32 characters.";
                 return false;
@@ -186,6 +220,29 @@ namespace CoopBridge.Core.Parsing
             return true;
         }
 
+        private static bool TryParseDimensions(
+            Dictionary<string, object> section,
+            out int width,
+            out int height,
+            out string error)
+        {
+            height = 0;
+            if (!TryGetInt(section, "windowWidth", out width) || width < SessionManifest.MinWindowWidth)
+            {
+                error = "display.windowWidth must be >= 640.";
+                return false;
+            }
+
+            if (!TryGetInt(section, "windowHeight", out height) || height < SessionManifest.MinWindowHeight)
+            {
+                error = "display.windowHeight must be >= 480.";
+                return false;
+            }
+
+            error = string.Empty;
+            return true;
+        }
+
         private static bool TryParseDisplay(
             Dictionary<string, object> root,
             out DisplayLayoutConfig display,
@@ -205,17 +262,7 @@ namespace CoopBridge.Core.Parsing
 
             int width;
             int height;
-            if (!TryGetInt(section, "windowWidth", out width) || width < SessionManifest.MinWindowWidth)
-            {
-                error = "display.windowWidth must be >= 640.";
-                return false;
-            }
-
-            if (!TryGetInt(section, "windowHeight", out height) || height < SessionManifest.MinWindowHeight)
-            {
-                error = "display.windowHeight must be >= 480.";
-                return false;
-            }
+            if (!TryParseDimensions(section, out width, out height, out error)) return false;
 
             string presetRaw;
             HudScalePreset preset;
